@@ -188,7 +188,12 @@ header{text-align:center;padding:16px 0 2px}
 .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;font-size:15.5px;font-weight:800;
   min-height:52px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);color:var(--fg);cursor:pointer}
 .opt .dot{flex:0 0 auto;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
-.opt .k{margin-left:auto;font-size:11px;font-weight:700;color:var(--muted);opacity:.75}
+.opt .em{flex:0 0 auto;font-size:24px;line-height:1;width:28px;text-align:center;font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif}
+.opt .pips{margin-left:auto;display:flex;gap:3px;flex:0 0 auto}
+.opt .pips i{width:7px;height:16px;border-radius:3px;background:var(--line)}
+.opt[data-v="25"] .pips i.f{background:var(--lv0)}.opt[data-v="50"] .pips i.f{background:var(--lv1)}
+.opt[data-v="75"] .pips i.f{background:var(--lv2)}.opt[data-v="100"] .pips i.f{background:var(--lv3)}
+.opt .k{margin-left:8px;font-size:11px;font-weight:700;color:var(--muted);opacity:.75}
 @media (hover:none){.opt .k{display:none}}
 .opt:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
 .opt.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
@@ -581,11 +586,11 @@ const AREA_LABEL = {
 
 /* 다섯 칸 답 — 위에서 아래로 「거의 없음 → 늘」 */
 const SCALE = [
-  { v: 0,   t: '거의 없었다' },
-  { v: 25,  t: '드물게 그랬다' },
-  { v: 50,  t: '가끔 그랬다' },
-  { v: 75,  t: '자주 그랬다' },
-  { v: 100, t: '늘 그랬다' }
+  { v: 0,   t: '거의 없었다',   e: '😌' },
+  { v: 25,  t: '드물게 그랬다', e: '🙂' },
+  { v: 50,  t: '가끔 그랬다',   e: '😐' },
+  { v: 75,  t: '자주 그랬다',   e: '😣' },
+  { v: 100, t: '늘 그랬다',     e: '😫' }
 ];
 
 /* 19문항. 화면에는 갈래가 번갈아 나오게 b·w·p 순서로 섞어 둔다(마지막 w7 은 거꾸로 채점) */
@@ -815,7 +820,9 @@ function renderQ() {
   const cur = S.ans[S.i];
   $('opts').innerHTML = SCALE.map((o, j) =>
     '<button class="opt' + (cur === o.v ? ' on' : '') + '" type="button" role="radio" aria-checked="' + (cur === o.v) + '" data-v="' + o.v + '">' +
-    '<span class="dot" aria-hidden="true"></span>' + o.t + '<span class="k" aria-hidden="true">' + (j + 1) + '</span></button>').join('');
+    '<span class="dot" aria-hidden="true"></span><span class="em" aria-hidden="true">' + o.e + '</span><span class="ot">' + o.t + '</span>' +
+    '<span class="pips" aria-hidden="true">' + [1, 2, 3, 4].map(n => '<i' + (n <= j ? ' class="f"' : '') + '></i>').join('') + '</span>' +
+    '<span class="k" aria-hidden="true">' + (j + 1) + '</span></button>').join('');
   $('qBack').disabled = S.i === 0;
   $('qBack').style.visibility = S.i === 0 ? 'hidden' : 'visible';
 }
