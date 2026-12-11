@@ -278,11 +278,12 @@ header{text-align:center;padding:16px 0 2px}
 .hist{margin:0;padding:0;list-style:none}
 .hist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px;font-weight:700}
 .hist li:last-child{border-bottom:0}
-.hist .hd{flex:0 0 auto;width:76px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hist .hc{flex:0 0 auto;width:18px;font-size:14px;line-height:1;text-align:center}
+.hist .hd{flex:0 0 auto;width:68px;color:var(--muted);font-variant-numeric:tabular-nums}
 .hist .hb{flex:1 1 auto;height:9px;border-radius:99px;background:var(--line);overflow:hidden}
 .hist .hb i{display:block;height:100%;border-radius:99px}
 .hist .hs{flex:0 0 auto;width:52px;text-align:right;font-variant-numeric:tabular-nums}
-.spark{display:block;width:100%;height:70px;margin:4px 0 8px}
+.spark{display:block;width:100%;height:auto;margin:2px 0 8px;overflow:visible}
 .how dl{margin:0;font-size:13px;line-height:1.6}
 .how dt{font-weight:800;margin-top:8px}
 .how dt:first-child{margin-top:0}
@@ -821,10 +822,10 @@ function showLast() {
   const box = $('lastBox');
   if (!h.length) { box.classList.add('hide'); return; }
   const r = h[h.length - 1];
-  box.innerHTML = '지난번(' + fmtD(r.d) + ') ' + CTX[r.c].label + ' 기준 번아웃 점수 <b>' + r.t + '점</b> · ' + esc(levelOf(r.t).name) +
+  box.innerHTML = '지난번(' + (r.d === ymd(new Date()) ? '오늘' : fmtD(r.d)) + ') ' + CTX[r.c].label + ' 기준 번아웃 점수 <b>' + r.t + '점</b> · ' + esc(levelOf(r.t).name) +
     '. 다시 해 보면 얼마나 달라졌는지 비교해 드려요. <button type="button" id="lastSee">지난 결과 보기</button>';
   box.classList.remove('hide');
-  $('lastSee').addEventListener('click', () => { S.ctx = r.c; showResult(makeResult(r.c, { body: r.s[0], work: r.s[1], people: r.s[2] }), { date: r.d, saved: true }); });
+  $('lastSee').addEventListener('click', () => { setCtx(r.c); showResult(makeResult(r.c, { body: r.s[0], work: r.s[1], people: r.s[2] }), { date: r.d, saved: true }); });
 }
 
 /* ── 문항 ── */
@@ -934,8 +935,10 @@ function showResult(res, opt) {
   const cmp = $('rCmp'), p = opt.prev;
   if (p && !opt.saved) {
     const d = res.total - p.t;
-    cmp.innerHTML = '지난번(' + fmtD(p.d) + ' · ' + CTX[p.c].label + ') ' + p.t + '점 → 오늘 ' + res.total + '점 · ' +
-      (d === 0 ? '그대로예요.' : d > 0 ? '<span class="up">' + d + '점 올랐어요</span> — 지난번보다 더 지쳤어요.' : '<span class="dn">' + (-d) + '점 내렸어요</span> — 지난번보다 나아졌어요.');
+    /* 같은 날 다시 했으면 「지난번(오늘 날짜) → 오늘」 대신 「아까 → 지금」 */
+    const same = p.d === S.resDate, was = same ? '아까' : '지난번';
+    cmp.innerHTML = was + '(' + (same ? '오늘' : fmtD(p.d)) + ' · ' + CTX[p.c].label + ') ' + p.t + '점 → ' + (same ? '지금 ' : '오늘 ') + res.total + '점 · ' +
+      (d === 0 ? '그대로예요.' : d > 0 ? '<span class="up">' + d + '점 올랐어요</span> — ' + was + '보다 더 지쳤어요.' : '<span class="dn">' + (-d) + '점 내렸어요</span> — ' + was + '보다 나아졌어요.');
     cmp.classList.remove('hide');
   } else cmp.classList.add('hide');
   /* 배터리·막대는 다음 틀에서 채워야 움직임이 보인다 */
@@ -1007,7 +1010,9 @@ function showFriend(res) {
 }
 
 /* ── 지난 결과(이 기기에만) ── */
-function hist() { const h = store('hist'); return Array.isArray(h) ? h.filter(r => r && CTX[r.c] && Array.isArray(r.s) && r.s.length === 3) : []; }
+function hist() { const h = store('hist'); return Array.isArray(h) ? h.filter(r => r && CTX[r.c] && Array.isArray(r.s) && r.s.length === 3 && typeof r.t === 'number') : []; }
+/* 기록 칸 날짜 — 올해는 「12. 11.」, 지난해 것은 「25. 12. 1.」 */
+function histD(s) { const y = String(new Date().getFullYear()); return s.slice(0, 4) === y ? fmtD(s).replace(/^\d{4}\. /, '') : fmtD(s).slice(2); }
 function addHist(r) { const h = hist(); h.push(r); store('hist', h.slice(-20)); }
 function renderHist() {
   const h = hist(), body = $('histBody');
@@ -1016,21 +1021,28 @@ function renderHist() {
     body.innerHTML = '<p class="muted small" style="margin:0">테스트를 마치면 날짜별 점수가 이 기기에 남아, 다음에 했을 때 얼마나 달라졌는지 비교해 줍니다.</p>';
     return;
   }
-  const last = h.slice(-8);
+  /* 그래프와 목록은 같은 최근 6번 — 그래프는 왼쪽이 오래된 것, 목록은 위가 최근 것 */
+  const last = h.slice(-6);
   let svg = '';
   if (last.length >= 2) {
-    const W = 300, Hh = 70, px = i => 10 + i * (W - 20) / (last.length - 1), py = t => 8 + (100 - t) * (Hh - 16) / 100;
+    /* 0~100점을 다 쓰면 몇 점 차이가 납작하고 아래가 텅 빈다 — 기록 범위에 맞춰 세로 폭을 잡되
+       50점 점선은 늘 들어가게 아래는 40 이하·위는 60 이상. 점마다 점수를 적는다(위쪽 22는 글자 자리) */
+    const ts = last.map(r => r.t);
+    const lo = Math.max(0, Math.min(40, Math.floor((Math.min(...ts) - 8) / 10) * 10));
+    const hi = Math.min(100, Math.max(60, Math.ceil((Math.max(...ts) + 8) / 10) * 10));
+    const W = 300, Hh = 92, px = i => 18 + i * (W - 36) / (last.length - 1), py = t => 22 + (hi - t) * (Hh - 30) / (hi - lo);
     const pts = last.map((r, i) => px(i).toFixed(1) + ',' + py(r.t).toFixed(1)).join(' ');
-    svg = '<svg class="spark" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="최근 ' + last.length + '번 번아웃 점수 흐름">' +
+    svg = '<svg class="spark" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="최근 ' + last.length + '번 번아웃 점수 흐름: ' + last.map(r => r.t + '점').join(', ') + '">' +
       '<line x1="0" x2="' + W + '" y1="' + py(50) + '" y2="' + py(50) + '" stroke="currentColor" stroke-opacity=".18" stroke-dasharray="4 4"/>' +
       '<polyline points="' + pts + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
-      last.map((r, i) => '<circle cx="' + px(i).toFixed(1) + '" cy="' + py(r.t).toFixed(1) + '" r="4" fill="' + lvColor(LEVELS.indexOf(levelOf(r.t))) + '"/>').join('') + '</svg>';
+      last.map((r, i) => '<circle cx="' + px(i).toFixed(1) + '" cy="' + py(r.t).toFixed(1) + '" r="4.5" fill="' + lvColor(LEVELS.indexOf(levelOf(r.t))) + '"/>' +
+        '<text x="' + px(i).toFixed(1) + '" y="' + (py(r.t) - 9).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="800" fill="currentColor">' + r.t + '</text>').join('') + '</svg>';
   }
-  body.innerHTML = svg + '<ul class="hist">' + h.slice(-6).reverse().map(r => {
+  body.innerHTML = svg + '<ul class="hist">' + last.slice().reverse().map(r => {
     const lv = LEVELS.indexOf(levelOf(r.t));
-    return '<li><span class="hd">' + fmtD(r.d).replace(/^\d{4}\. /, '') + '</span><span class="hb"><i style="width:' + Math.max(3, r.t) + '%;background:' + lvColor(lv) +
-      '"></i></span><span class="hs">' + r.t + '점</span></li>';
-  }).join('') + '</ul><p class="muted small" style="margin:8px 0 0">점수가 높을수록 더 지친 상태예요. 최근 6번까지 보여 줍니다.</p>';
+    return '<li><span class="hd">' + histD(r.d) + '</span><span class="hc" role="img" aria-label="' + CTX[r.c].label + '" title="' + CTX[r.c].label + '">' + CTX[r.c].ico + '</span>' +
+      '<span class="hb"><i style="width:' + Math.max(3, r.t) + '%;background:' + lvColor(lv) + '"></i></span><span class="hs">' + r.t + '점</span></li>';
+  }).join('') + '</ul><p class="muted small" style="margin:8px 0 0">점선이 50점이에요. 점수가 높을수록 더 지친 상태예요. 최근 6번까지 보여 줍니다.</p>';
 }
 function initHist() {
   $('histClear').addEventListener('click', () => {
