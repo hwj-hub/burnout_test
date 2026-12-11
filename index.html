@@ -967,8 +967,9 @@ function countUp(to, anim) {
 
 /* ── 공유 ── 링크에는 상황 한 글자와 세 갈래 점수만 싣는다(문항별 답은 싣지 않는다) */
 function resultHash(res) { return '#r=' + CTX[res.ctx].ch + '.' + res.area.body + '.' + res.area.work + '.' + res.area.people; }
+/* 링크 뒤에 붙은 군더더기(메신저가 붙인 &fbclid=…·?utm_…, 문장 끝 마침표, 붙여 쓴 글자)는 무시한다 */
 function parseHash(h) {
-  const m = /^#r=([wscf])\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h || '');
+  const m = /^#r=([wscf])\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\d)/.exec(h || '');
   if (!m) return null;
   const a = [+m[2], +m[3], +m[4]];
   if (a.some(v => v > 100)) return null;
